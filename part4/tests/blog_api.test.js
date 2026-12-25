@@ -169,7 +169,7 @@ describe('deleting a blog', () => {
 })
 
 describe('updating a blog', () => {
-  test('updates the number of likes for an existing blog', async () => {
+  test('updates the number of likes for an existing blog when logged in', async () => {
     const blogsAtStart = await helper.blogsInDb()
     const target = blogsAtStart[0]
 
@@ -182,10 +182,57 @@ describe('updating a blog', () => {
 
     const response = await api
       .put(`/api/blogs/${target.id}`)
+      .set('Authorization', `Bearer ${token}`)
       .send(updated)
       .expect(200)
 
     assert.strictEqual(response.body.likes, target.likes + 5)
+  })
+
+  test('does not change the creator even if the request tries to set another user', async () => {
+    const passwordHash = await bcrypt.hash('otherpass', 10)
+    const otherUser = await new User({
+      username: 'someone',
+      name: 'Some One',
+      passwordHash,
+    }).save()
+
+    const blogsAtStart = await helper.blogsInDb()
+    const target = blogsAtStart[0]
+
+    const response = await api
+      .put(`/api/blogs/${target.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ likes: target.likes + 1, user: otherUser._id.toString() })
+      .expect(200)
+
+    assert.strictEqual(response.body.user.id, userId.toString())
+    assert.strictEqual(response.body.title, target.title)
+  })
+
+  test('fails with 400 if likes is not a valid number', async () => {
+    const blogsAtStart = await helper.blogsInDb()
+    const target = blogsAtStart[0]
+
+    await api
+      .put(`/api/blogs/${target.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ likes: -3 })
+      .expect(400)
+  })
+
+  test('fails with 401 if token is not provided', async () => {
+    const blogsAtStart = await helper.blogsInDb()
+    const target = blogsAtStart[0]
+
+    await api
+      .put(`/api/blogs/${target.id}`)
+      .send({ likes: target.likes + 5 })
+      .expect(401)
+
+    const blogsAtEnd = await helper.blogsInDb()
+    const unchanged = blogsAtEnd.find((b) => b.id === target.id)
+    assert.strictEqual(unchanged.likes, target.likes)
   })
 })
 
