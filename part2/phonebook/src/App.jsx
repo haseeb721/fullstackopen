@@ -5,6 +5,17 @@ import Persons from './components/Persons'
 import Notification from './components/Notification'
 import personService from './services/persons'
 
+// picks a readable message out of an axios error
+const errorText = (error, fallback) => {
+  if (error.response && error.response.data && error.response.data.error) {
+    return error.response.data.error
+  }
+  if (!error.response) {
+    return 'Could not connect to the server, please try again later'
+  }
+  return fallback
+}
+
 const App = () => {
   const [persons, setPersons] = useState([])
   const [newName, setNewName] = useState('')
@@ -12,20 +23,23 @@ const App = () => {
   const [filter, setFilter] = useState('')
   const [notification, setNotification] = useState(null)
 
-  useEffect(() => {
-    personService
-      .getAll()
-      .then(initialPersons => {
-        setPersons(initialPersons)
-      })
-  }, [])
-
   const notify = (message, type = 'success') => {
     setNotification({ message, type })
     setTimeout(() => {
       setNotification(null)
     }, 5000)
   }
+
+  useEffect(() => {
+    personService
+      .getAll()
+      .then(initialPersons => {
+        setPersons(initialPersons)
+      })
+      .catch(error => {
+        notify(errorText(error, 'Could not load the phonebook from the server'), 'error')
+      })
+  }, [])
 
   const addPerson = (event) => {
     event.preventDefault()
@@ -55,12 +69,16 @@ const App = () => {
           setNewNumber('')
           notify(`Updated ${returnedPerson.name}`)
         })
-        .catch(() => {
-          notify(
-            `Information of ${existing.name} has already been removed from server`,
-            'error'
-          )
-          setPersons(persons.filter(p => p.id !== existing.id))
+        .catch(error => {
+          if (error.response && error.response.status === 404) {
+            notify(
+              `Information of ${existing.name} has already been removed from server`,
+              'error'
+            )
+            setPersons(persons.filter(p => p.id !== existing.id))
+            return
+          }
+          notify(errorText(error, `Could not update ${existing.name}`), 'error')
         })
       return
     }
@@ -78,6 +96,9 @@ const App = () => {
         setNewNumber('')
         notify(`Added ${returnedPerson.name}`)
       })
+      .catch(error => {
+        notify(errorText(error, `Could not add ${name}`), 'error')
+      })
   }
 
   const deletePerson = (person) => {
@@ -91,12 +112,16 @@ const App = () => {
         setPersons(persons.filter(p => p.id !== person.id))
         notify(`Deleted ${person.name}`)
       })
-      .catch(() => {
-        notify(
-          `Information of ${person.name} has already been removed from server`,
-          'error'
-        )
-        setPersons(persons.filter(p => p.id !== person.id))
+      .catch(error => {
+        if (error.response && error.response.status === 404) {
+          notify(
+            `Information of ${person.name} has already been removed from server`,
+            'error'
+          )
+          setPersons(persons.filter(p => p.id !== person.id))
+          return
+        }
+        notify(errorText(error, `Could not delete ${person.name}`), 'error')
       })
   }
 
