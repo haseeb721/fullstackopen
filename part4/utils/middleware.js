@@ -2,10 +2,27 @@ const jwt = require('jsonwebtoken')
 const User = require('../models/user')
 const logger = require('./logger')
 
+const hiddenFields = ['password', 'passwordHash']
+
+// copy the body so passwords never end up in the logs
+const safeBody = (body) => {
+  if (!body || typeof body !== 'object') {
+    return body
+  }
+
+  const copy = { ...body }
+  hiddenFields.forEach((field) => {
+    if (field in copy) {
+      copy[field] = '***'
+    }
+  })
+  return copy
+}
+
 const requestLogger = (request, response, next) => {
   logger.info('Method:', request.method)
   logger.info('Path:  ', request.path)
-  logger.info('Body:  ', request.body)
+  logger.info('Body:  ', safeBody(request.body))
   logger.info('---')
   next()
 }
@@ -71,3 +88,79 @@ module.exports = {
   tokenExtractor,
   userExtractor,
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
